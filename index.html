@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸运抽签</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#8B5CF6', // 主色调：紫色
+                        secondary: '#EC4899', // 辅助色：粉色
+                        accent: '#F59E0B', // 强调色：金色
+                        paper: '#F8F1E9', // 纸张色
+                        wood: '#8B4513'   // 木色
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        serif: ['Noto Serif SC', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .animate-shake {
+                animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            }
+            .animate-float {
+                animation: float 3s ease-in-out infinite;
+            }
+            .animate-reveal {
+                animation: reveal 1s ease-out forwards;
+            }
+        }
+        
+        @keyframes shake {
+            10%, 90% { transform: translateX(-1px) rotate(-1deg); }
+            20%, 80% { transform: translateX(2px) rotate(1deg); }
+            30%, 50%, 70% { transform: translateX(-3px) rotate(-1deg); }
+            40%, 60% { transform: translateX(3px) rotate(1deg); }
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        @keyframes reveal {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 to-purple-100 min-h-screen font-sans">
+    <!-- 页面容器 -->
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- 标题区域 -->
+        <header class="text-center mb-12">
+            <h1 class="text-[clamp(2rem,5vw,3.5rem)] font-serif font-bold text-gray-800 mb-4 tracking-tight">
+                <span class="text-primary">卡牌</span>抽签
+            </h1>
+            <p class="text-gray-600 max-w-2xl mx-auto text-lg">
+                点击下方抽签按钮，获取属于你今晚的欢乐
+            </p>
+        </header>
+        
+        <!-- 主内容区 -->
+        <main class="flex flex-col items-center justify-center">
+            <!-- 签筒区域 -->
+            <div class="relative mb-12 w-full max-w-md aspect-[3/4] flex items-center justify-center">
+                <!-- 签筒 -->
+                <div class="w-40 h-64 bg-wood rounded-t-full border-4 border-amber-800 relative overflow-hidden shadow-lg">
+                    <!-- 木纹效果 -->
+                    <div class="absolute inset-0 opacity-30">
+                        <div class="h-full w-1 bg-amber-900/50 ml-4"></div>
+                        <div class="h-full w-1 bg-amber-900/50 ml-12"></div>
+                        <div class="h-full w-1 bg-amber-900/50 ml-20"></div>
+                        <div class="h-full w-1 bg-amber-900/50 ml-28"></div>
+                    </div>
+                    
+                    <!-- 签子 -->
+                    <div id="sticks-container" class="absolute inset-0 flex items-start justify-center pt-8">
+                        <div class="w-16 h-48 bg-paper rounded-md shadow-md border border-amber-200 flex items-center justify-center text-wood font-serif text-xl transform transition-all duration-300">
+                            签
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 装饰元素 -->
+                <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 w-48 h-4 bg-amber-700 rounded-full shadow-md"></div>
+                <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-3 text-accent text-4xl animate-pulse">
+                    <i class="fa fa-star"></i>
+                </div>
+            </div>
+            
+            <!-- 按钮区域 -->
+            <div class="flex flex-col sm:flex-row gap-4 mb-8">
+                <button id="draw-btn" class="px-8 py-4 bg-primary hover:bg-primary/90 text-white rounded-full shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300 font-medium text-lg flex items-center justify-center gap-2">
+                    <i class="fa fa-random"></i>
+                    开始抽签
+                </button>
+                <button id="reset-btn" class="px-8 py-4 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-full shadow-md hover:shadow-lg transform hover:-translate-y-1 transition-all duration-300 font-medium text-lg flex items-center justify-center gap-2" disabled>
+                    <i class="fa fa-refresh"></i>
+                    重新抽签
+                </button>
+            </div>
+            
+            <!-- 结果说明 -->
+            <div id="result-text" class="text-center text-gray-700 text-lg max-w-xl mb-8 opacity-0 transition-opacity duration-500"></div>
+        </main>
+        
+        <!-- 页脚 -->
+        <footer class="mt-16 text-center text-gray-500 text-sm">
+            <p>幸运抽签 &copy; 2023 | 仅供娱乐</p>
+        </footer>
+    </div>
+    
+    <!-- 结果弹窗 -->
+    <div id="result-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full mx-4 overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-4 bg-primary text-white flex justify-between items-center">
+                <h2 class="text-xl font-bold">你的抽签结果</h2>
+                <button id="close-modal" class="text-white hover:text-gray-200 text-2xl">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div id="modal-content" class="flex flex-col items-center">
+                    <img id="result-image" src="" alt="抽签结果图片" class="rounded-lg shadow-md max-w-full h-auto mb-4 w-full max-h-[60vh] object-contain">
+                    <p id="modal-description" class="text-gray-700 text-center"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 结果数据
+        const results = [
+            {
+                title: "猜拳",
+                description: "石头剪刀布，输的脱一件衣服。",
+                image: "yh/1.png"
+            },
+            {
+                title: "指定牌",
+                description: "可指定以上出现过的卡牌继续。",
+                image: "yh/2.png"
+            },
+            {
+                title: "反弹牌",
+                description: "将任务攻守对调，反弹给对方。",
+                image: "yh/3.png"
+            },
+            {
+                title: "揉面",
+                description: "像面团一样蹂躏对方的pp-20秒。",
+                image: "yh/4.png"
+            },
+            {
+                title: "造型",
+                description: "让对方摆出三个你最满意的姿势。",
+                image: "yh/5.png"
+            },
+			{
+			    title: "互换卡",
+			    description: "选3张牌给对方并随机从对方抽3张。",
+			    image: "yh/6.png"
+			},
+			{
+			    title: "免除卡",
+			    description: "持卡者可免除一次惩罚。",
+			    image: "yh/7.png"
+			},
+			{
+			    title: "购物",
+			    description: "让对方网购一件小玩具。",
+			    image: "yh/8.png"
+			},
+			{
+			    title: "糖果",
+			    description: "含一块糖果，与对方一起用舌尖品尝-30秒。",
+			    image: "yh/9.png"
+			},
+			{
+			    title: "医生",
+			    description: "今晚的套都由对方来带。",
+			    image: "yh/10.png"
+			},
+			{
+			    title: "小狗",
+			    description: "咬一口对方的屁股。",
+			    image: "yh/11.png"
+			},
+			{
+			    title: "婴儿",
+			    description: "在对方像婴儿一样吮吸-15秒。",
+			    image: "yh/12.png"
+			},
+			{
+			    title: "挠痒",
+			    description: "选一个敏感的位置挠痒痒-15秒。",
+			    image: "yh/13.png"
+			},
+			{
+			    title: "探索",
+			    description: "用喜欢的玩具，探索对方身体-30秒。",
+			    image: "yh/14.png"
+			},
+			{
+			    title: "蹭脸",
+			    description: "用脸去蹭对方的胸-30秒。",
+			    image: "yh/15.png"
+			},
+			{
+			    title: "品尝",
+			    description: "舔舐对方的蜜液并咽下去。",
+			    image: "yh/16.png"
+			},
+			{
+			    title: "鸟窝",
+			    description: "用手指捅一下对方的屁眼子。",
+			    image: "yh/17.png"
+			},
+			{
+			    title: "骑马",
+			    description: "对方扮马骑士转两圈-15秒。",
+			    image: "yh/18.png"
+			},
+			{
+			    title: "暂停",
+			    description: "对方本轮禁止出牌。",
+			    image: "yh/19.png"
+			},
+			{
+			    title: "律师",
+			    description: "打对方pp留下巴掌印。",
+			    image: "yh/20.png"
+			},
+			{
+			    title: "双倍卡",
+			    description: "本轮可出2张牌一起处罚。",
+			    image: "yh/21.png"
+			},
+			{
+			    title: "摸底",
+			    description: "舔对方的脚底-10下。",
+			    image: "yh/22.png"
+			},
+			{
+			    title: "摄像",
+			    description: "拍一段你们俩湿吻的视频-15秒。",
+			    image: "yh/23.png"
+			},
+			{
+			    title: "盲女",
+			    description: "对方闭上眼睛，你尽情探索ta的身体-60秒。",
+			    image: "yh/24.png"
+			},
+			{
+			    title: "爱心",
+			    description: "在对方脖子种心形草莓-30秒。",
+			    image: "yh/25.png"
+			},
+			{
+			    title: "收藏",
+			    description: "拨一根对方裤裆里的毛收藏。",
+			    image: "yh/26.png"
+			},
+			{
+			    title: "观赏",
+			    description: "敞开腿由对方观赏花园-30秒。",
+			    image: "yh/27.png"
+			},
+			{
+			    title: "冰川",
+			    description: "将冰块放在对方的腋下融化-30秒。",
+			    image: "yh/28.png"
+			},
+			{
+			    title: "邀请",
+			    description: "邀请对方进入并摇摆屁股不停喊对方的爱称。",
+			    image: "yh/29.png"
+			},
+			{
+			    title: "留印",
+			    description: "在对方胸部留下指甲印。",
+			    image: "yh/30.png"
+			},
+			{
+			    title: "画家",
+			    description: "用舌尖在对方pp写名字。",
+			    image: "yh/31.png"
+			},
+			{
+			    title: "和面",
+			    description: "揉捏对方的R头和整个胸-30秒。",
+			    image: "yh/32.png"
+			},
+			{
+			    title: "舔舐	",
+			    description: "身下液体沾满手指并让对方舔舐。",
+			    image: "yh/33.png"
+			},
+			{
+			    title: "滑动",
+			    description: "大腿夹住对方的头上下移动-30秒。",
+			    image: "yh/34.png"
+			},
+			{
+			    title: "测量",
+			    description: "测量对方任意位置的尺寸。",
+			    image: "yh/35.png"
+			},
+			{
+			    title: "旋转木马",
+			    description: "吸住对方R头旋转舌头-15秒。",
+			    image: "yh/36.png"
+			},
+			{
+			    title: "修路",
+			    description: "用舌头从对方的pp舔到肚子-3下。",
+			    image: "yh/37.png"
+			},
+			{
+			    title: "幸运儿",
+			    description: "给对方撸并舔ta的R头-30秒。",
+			    image: "yh/38.png"
+			},
+			{
+			    title: "园丁",
+			    description: "在对方胸部种草莓-15秒。",
+			    image: "yh/39.png"
+			},
+			{
+			    title: "冰敷",
+			    description: "嘴含冰块舔对方胸部-15秒。",
+			    image: "yh/40.png"
+			},
+			{
+			    title: "请坐",
+			    description: "坐在对方脸上-15秒。",
+			    image: "yh/41.png"
+			},
+			{
+			    title: "晚餐",
+			    description: "在对方身下涂上酸奶舔干净-15秒。",
+			    image: "yh/42.png"
+			},
+			{
+			    title: "冰指",
+			    description: "嘴含冰块含对方手指-15秒。",
+			    image: "yh/43.png"
+			},
+			{
+			    title: "滴蜡",
+			    description: "用蜡烛滴在对方背上/肩上-15秒。",
+			    image: "yh/44.png"
+			},
+			{
+			    title: "测量",
+			    description: "将内裤拉倒一侧由对方测量-15秒。",
+			    image: "yh/45.png"
+			},
+			{
+			    title: "萝卜",
+			    description: "吮吸脚趾一根一根认证吮吸-30秒。",
+			    image: "yh/46.png"
+			},
+			{
+			    title: "小偷",
+			    description: "让对方从身上带出液体一次。",
+			    image: "yh/47.png"
+			},
+			{
+			    title: "震动",
+			    description: "手机调成震动夹到腿间，拨打号码-30秒。",
+			    image: "yh/48.png"
+			},
+			{
+			    title: "享受",
+			    description: "躺下享受让对方舔遍全身-30秒。",
+			    image: "yh/49.png"
+			},
+			{
+			    title: "观音",
+			    description: "观音坐莲姿势让对方动-30秒。",
+			    image: "yh/50.png"
+			},
+			{
+			    title: "桃园",
+			    description: "手伸进对方裤子探索桃园-30秒。",
+			    image: "yh/51.png"
+			},
+			{
+			    title: "爱称",
+			    description: "今晚对方都要叫你“爸爸/妈妈”。",
+			    image: "yh/52.png"
+			},
+			{
+			    title: "用餐",
+			    description: "把酸奶倒在胸前，让对方舔干净。",
+			    image: "yh/53.png"
+			},
+			{
+			    title: "咬咬",
+			    description: "轻轻咬对方的R头-10下。",
+			    image: "yh/54.png"
+			},	
+        ];
+        
+        // DOM元素
+        const drawBtn = document.getElementById('draw-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const sticksContainer = document.getElementById('sticks-container');
+        const resultText = document.getElementById('result-text');
+        const resultModal = document.getElementById('result-modal');
+        const resultImage = document.getElementById('result-image');
+        const modalDescription = document.getElementById('modal-description');
+        const closeModal = document.getElementById('close-modal');
+        
+        // 抽签功能
+        drawBtn.addEventListener('click', async function() {
+            // 禁用抽签按钮
+            drawBtn.disabled = true;
+            drawBtn.classList.add('opacity-70', 'cursor-not-allowed');
+            
+            // 签筒摇晃动画
+            sticksContainer.classList.add('animate-shake');
+            
+            // 摇晃一段时间后显示结果
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            sticksContainer.classList.remove('animate-shake');
+            
+            // 随机选择一个结果
+            const randomIndex = Math.floor(Math.random() * results.length);
+            const result = results[randomIndex];
+            
+            // 更新签子显示
+            sticksContainer.innerHTML = `
+                <div class="w-16 h-48 bg-paper rounded-md shadow-md border border-amber-200 flex items-center justify-center text-wood font-serif text-xl animate-float">
+                    ${result.title}
+                </div>
+            `;
+            
+            // 显示结果文本
+            resultText.textContent = `恭喜您抽到【${result.title}】签！${result.description}`;
+            resultText.classList.add('opacity-100');
+            
+            // 启用重置按钮
+            resetBtn.disabled = false;
+            resetBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+            resetBtn.classList.add('hover:bg-gray-300', 'hover:shadow-lg', 'hover:-translate-y-1');
+            
+            // 延迟显示弹窗
+            setTimeout(() => {
+                showResultModal(result);
+            }, 1000);
+        });
+        
+        // 重置功能
+        resetBtn.addEventListener('click', function() {
+            // 重置签子
+            sticksContainer.innerHTML = `
+                <div class="w-16 h-48 bg-paper rounded-md shadow-md border border-amber-200 flex items-center justify-center text-wood font-serif text-xl transform transition-all duration-300">
+                    签
+                </div>
+            `;
+            
+            // 隐藏结果文本
+            resultText.classList.remove('opacity-100');
+            resultText.classList.add('opacity-0');
+            
+            // 禁用重置按钮，启用抽签按钮
+            resetBtn.disabled = true;
+            resetBtn.classList.add('opacity-70', 'cursor-not-allowed');
+            resetBtn.classList.remove('hover:bg-gray-300', 'hover:shadow-lg', 'hover:-translate-y-1');
+            
+            drawBtn.disabled = false;
+            drawBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+        });
+        
+        // 显示结果弹窗
+        function showResultModal(result) {
+            resultImage.src = result.image;
+            resultImage.alt = `${result.title}签图片`;
+            modalDescription.textContent = result.description;
+            
+            // 显示弹窗
+            resultModal.classList.remove('opacity-0', 'pointer-events-none');
+            resultModal.querySelector('div').classList.remove('scale-95');
+            resultModal.querySelector('div').classList.add('scale-100');
+        }
+        
+        // 关闭弹窗
+        closeModal.addEventListener('click', function() {
+            resultModal.classList.add('opacity-0', 'pointer-events-none');
+            resultModal.querySelector('div').classList.remove('scale-100');
+            resultModal.querySelector('div').classList.add('scale-95');
+        });
+        
+        // 点击弹窗外部关闭
+        resultModal.addEventListener('click', function(e) {
+            if (e.target === resultModal) {
+                closeModal.click();
+            }
+        });
+    </script>
+</body>
+</html>
